@@ -1,25 +1,65 @@
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.I3
 import Quickshell.Io
 import QtQuick.Window
 import QtQuick
+import QtQuick.Controls
+import Qt.labs.folderlistmodel
 
 PanelWindow {
     id: root
-    // property var monitor: I3.focusedMonitor
 
-    // implicitWidth: monitor.width
-    // implicitHeight: monitor.height
+    WlrLayershell.layer: WlrLayer.Overlay                   // Show above fullscreen windows
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive // Take all keyboard focus
+    exclusionMode : ExclusionMode.Ignore                    // Show above other panelWindows
+    color: "transparent"
 
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    exclusionMode : ExclusionMode.Ignore
+    property int fadeDuration: 7
 
+    Component.onCompleted: fadeInAnim.running = true
+
+    NumberAnimation {
+        id: fadeInAnim
+        target: image
+        property: "opacity"
+        from: 0.0
+        to: 1.0
+        duration: fadeDuration * 1000
+    }
+
+    NumberAnimation {
+        id: fadeOutAnim
+        target: image
+        property: "opacity"
+        from: 1.0
+        to: 0.0
+        duration: fadeDuration * 1000
+        onFinished: Qt.quit()
+    }
+
+    // Inhibit compositors shortcut
+    ShortcutInhibitor {  
+        window: root
+        enabled: true
+    }
+
+    // Fullscreen
     anchors {
         left: true
         right: true
         top: true
-        bottom:true
+        bottom: true
+    }
+
+    FolderListModel {
+        id: wallpapers
+        folder: "file:///home/schnei/wallpapers"
+        nameFilters: ["*.jpg", "*.png", "*.jpeg"]
+        showDirs: false
+        onStatusChanged: if (status == FolderListModel.Ready) {
+            var index = Math.floor(Math.random() * count)
+            image.source = get(index, "filePath")
+        }
     }
 
     Process {
@@ -27,8 +67,14 @@ PanelWindow {
         command: ["pomoschni", "status"]
         running: true
         stdout: StdioCollector {
-            onStreamFinished:
-            countdown.text = JSON.parse(text).text || ""
+            onStreamFinished: {
+                var result = JSON.parse(text)
+                var pretty_output = result.text
+                var sec_remaining = result.seconds
+
+                countdown.text = pretty_output
+                if (sec_remaining == fadeDuration) fadeOutAnim.running = true
+            }
         }
     }
 
@@ -40,21 +86,35 @@ PanelWindow {
     }
 
     Image {
+        property bool inverted: false
+
         id:image
         anchors.fill: parent
-        source: "/home/schnei/wallpapers/11729.jpg"
         focus: true
 
-        Keys.onPressed: {
-            countdown.color = Qt.colorEqual(countdown.color, "white") ? "black" : "white"
-        }
+        Keys.onPressed: inverted = !inverted
 
         Text {
             id: countdown
             font.family: "JetBrains Mono Nerd Font"
-            font.pixelSize: 25
+            font.pixelSize: 50
             anchors.centerIn: parent
-            color: "white"
+            color: image.inverted ? "black" : "white"
+        }
+
+        Button {
+            background: Rectangle {
+                color: "transparent"
+            }
+            contentItem: Text {
+                id: button
+                text: "Quit"
+                color: image.inverted ? "black" : "white"
+                font.pixelSize: hoverHandler.hovered ? 14 : 12
+                font.family: "JetBrains Mono Nerd Font"
+            }
+            HoverHandler { id: hoverHandler }
+            onClicked: Qt.quit();
         }
     }
 }

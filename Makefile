@@ -4,13 +4,10 @@ LDLIBS = -lbsd
 TARGET = pomoschni
 SRC = main.c
 
-all: $(TARGET) bg_screen
+all: $(TARGET)
 
 $(TARGET): $(SRC)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
-
-bg_screen: bg_screen.c
-	$(CC) $(CFLAGS) -o $@ $^ `pkg-config --cflags --libs gtk4-layer-shell-0 gtk4`
 
 install: $(TARGET)
 	mkdir -p $(HOME)/.local/bin

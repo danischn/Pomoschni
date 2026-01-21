@@ -22,8 +22,8 @@
 #define SOCK_FILE "/run/user/1000/pomoschni.sock"
 #define LOG_FILE "/home/schnei/.local/state/pomoschni.log"
 #define QUICKSHELL_FILE "/home/schnei/Projects/pomoschni/breakscreen.qml"
-#define WORK_LEN 7
-#define BREAK_LEN 5
+#define WORK_LEN 20
+#define BREAK_LEN 20
 
 static FILE *log_file = NULL;
 
@@ -109,9 +109,10 @@ void write_status(struct pomoschni *pomo, int client_fd){
     char msg[100] = {0};
     int msg_len = snprintf(
             msg, sizeof msg,
-            "{\"text\": \"%s\", \"tooltip\": \"%s\"}",
+            "{\"text\": \"%s\", \"tooltip\": \"%s\", \"seconds\": %ld}",
             time_formatted,
-            pomo->working ? "WORK" : "BREAK"
+            pomo->working ? "WORK" : "BREAK",
+            time_remaining.it_value.tv_sec
             );
 
     if(write(client_fd, msg, msg_len) < 0){
@@ -195,7 +196,7 @@ void toggle_state(struct pomoschni *pomo){
 
     if (pomo->working && !pomo->start_work_automatically){
         pomo->paused = true;
-        stop_breakscreen(pomo);
+        // stop_breakscreen(pomo);
     }
     else if (!pomo->working){
         timerfd_settime(pomo->timer_fd, 0, &pomo->time_left, NULL);
